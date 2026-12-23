@@ -1755,10 +1755,27 @@
       // ancora iniziati restano nell'elenco principale sotto.
       // Un corso passa "in corso ora" solo quando parte davvero (oraInizio),
       // non appena si aprono gli ingressi (oraIngresso può essere prima).
-      const activeCourses = parsed.filter(c => currentTime >= (Number.isFinite(c.inizioMin) ? c.inizioMin : c.ingressoMin));
-      const upcomingCourses = parsed.filter(c => currentTime < (Number.isFinite(c.inizioMin) ? c.inizioMin : c.ingressoMin));
+      // Il "nuoto controllato" resta sempre come box grande nell'elenco
+      // principale (anche a corso iniziato), così fine e ultimo ingresso
+      // si leggono bene; gli altri corsi iniziati vanno nel banner.
+      const isPinned = c => /nuoto\s*controllato/i.test(c.attivita || '');
+      const startMin = c => (Number.isFinite(c.inizioMin) ? c.inizioMin : c.ingressoMin);
+      const startedCourses = parsed.filter(c => currentTime >= startMin(c));
+      const activeCourses = startedCourses.filter(c => !isPinned(c));
+      const upcomingCourses = parsed.filter(c => currentTime < startMin(c) || isPinned(c));
 
       renderActiveBanner(activeCourses, currentTime);
+
+      // Timer per il cambio colore al secondo giusto: calcolati su TUTTI i
+      // corsi iniziati (banner + box grandi).
+      activeCourseEndTimes = startedCourses
+        .filter(c => Number.isFinite(c.fineMin))
+        .map(c => { const t = new Date(); t.setHours(Math.floor(c.fineMin / 60), c.fineMin % 60, 0, 0); return t.getTime(); });
+      activeUltimoIngressoTimes = startedCourses
+        .filter(c => /nuoto\s*(?:libero|controllato)/i.test(c.attivita || '') && ultimoEff(c))
+        .map(c => parseTime(ultimoEff(c)))
+        .filter(m => Number.isFinite(m) && currentTime < m)
+        .map(m => { const t = new Date(); t.setHours(Math.floor(m / 60), m % 60, 0, 0); return t.getTime(); });
 
       let listEmptyMessage = emptyMessage; // es. messaggio di chiusura per festività
       if (!listEmptyMessage && upcomingCourses.length === 0 && activeCourses.length > 0) {
@@ -1898,11 +1915,29 @@
           seenKeys.add(key);
 
           const ingressoAperto = currentTime >= corso.ingressoMin;
+          const giaIniziato = currentTime >= (Number.isFinite(corso.inizioMin) ? corso.inizioMin : corso.ingressoMin);
           let style = 'gray';
           let ingressoHtml;
           let inizioHtml;
 
-          if (!ingressoAperto) {
+          if (giaIniziato) {
+            // Corso in corso mostrato come box grande (nuoto controllato):
+            // ultimo ingresso e fine, rosso quando gli ingressi sono chiusi.
+            const ultEff = ultimoEff(corso);
+            const ultMin = ultEff ? parseTime(ultEff) : NaN;
+            style = (Number.isFinite(ultMin) && currentTime >= ultMin) ? 'red' : 'green';
+            ingressoHtml = ultEff ? `
+                <span class="info-label">Ultimo ingresso</span>
+                <span class="info-time">${ultEff}</span>
+            ` : `
+                <span class="info-label">Ingresso</span>
+                <span class="info-time">Aperto</span>
+            `;
+            inizioHtml = `
+                <span class="info-label">Fine</span>
+                <span class="info-time">${corso.oraFine}</span>
+            `;
+          } else if (!ingressoAperto) {
             // L'ingresso non è ancora aperto: grigio, poi giallo con
             // countdown negli ultimi 5 minuti prima dell'ingresso.
             const timeToIngresso = corso.ingressoMin - currentTime;
