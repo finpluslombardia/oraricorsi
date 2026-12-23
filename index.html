@@ -1207,11 +1207,6 @@
     html, body, button, input, select, textarea { font-family: 'Agrandir', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important; }
       #active-banner .course.compact .attivita { line-height: 1.02; padding-top: 14px; }
     #courses .course .attivita { line-height: 1.05; }
-      #courses .course { position: relative; }
-    #courses .course > .attivita, #courses .course > .dettagli { position: relative; z-index: 1; }
-    .wipe-green { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; pointer-events: none; box-sizing: border-box; border-radius: inherit;
-      clip-path: inset(0 100% 0 0); animation: wipe-lr .9s cubic-bezier(.45,0,.2,1) forwards; }
-    @keyframes wipe-lr { to { clip-path: inset(0 0 0 0); } }
   </style>
 </head>
 <body>
@@ -2010,35 +2005,8 @@
             el.dataset.key = key;
             el.classList.add('course', 'course-enter');
           }
-          // Passaggio giallo -> verde: il verde "entra" da sinistra a destra
-          const nowMs = Date.now();
-          if (!isNew && el.dataset.tgt === 'yellow' && style === 'green' && !el.dataset.wipeStart) {
-            el.dataset.wipeStart = String(nowMs);
-            setTimeout(() => renderAll(), 1000);
-          }
-          el.dataset.tgt = style;
-          const wipeElapsed = el.dataset.wipeStart ? nowMs - Number(el.dataset.wipeStart) : -1;
-          const wiping = wipeElapsed >= 0 && wipeElapsed < 950 && style === 'green';
-          if (wipeElapsed >= 950 || style !== 'green') delete el.dataset.wipeStart;
-          el.className = `course ${wiping ? 'yellow' : style}` + (isNew ? ' course-enter' : '');
+          el.className = `course ${style}` + (isNew ? ' course-enter' : '');
           el.innerHTML = innerHtml;
-          if (wiping) {
-            const pr = document.createElement('div');
-            pr.className = 'course green';
-            pr.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0;width:200px;';
-            coursesBox.appendChild(pr);
-            const cs = getComputedStyle(pr);
-            const bw = parseFloat(cs.borderLeftWidth) || 0;
-            const sw = document.createElement('div');
-            sw.className = 'wipe-green';
-            sw.style.backgroundColor = cs.backgroundColor;
-            sw.style.backgroundImage = cs.backgroundImage;
-            sw.style.left = (-bw) + 'px';
-            sw.style.borderLeft = bw + 'px solid ' + cs.borderLeftColor;
-            sw.style.animationDelay = (-wipeElapsed) + 'ms';
-            pr.remove();
-            el.insertBefore(sw, el.firstChild);
-          }
           coursesBox.appendChild(el); // (ri)posiziona in fondo, mantenendo l'ordine di visite
 
           if (isNew) {
